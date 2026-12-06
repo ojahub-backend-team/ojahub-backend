@@ -90,14 +90,14 @@ const PaymentSchema: Schema<IPayment> = new Schema(
   },
 );
 
-// Only one active checkout per business.
+// Only one active checkout per user (the subscription belongs to the user).
 // Superseded, failed and successful payments do not occupy this slot.
 PaymentSchema.index(
-  { businessId: 1 },
+  { userId: 1 },
   {
     unique: true,
     partialFilterExpression: { status: "pending" },
-    name: "one_pending_payment_per_business",
+    name: "one_pending_payment_per_user",
   },
 );
 

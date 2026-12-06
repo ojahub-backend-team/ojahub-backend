@@ -153,7 +153,7 @@ export const initializeSubscriptionPaymentService = async (
   const now = new Date();
 
   const subscription = await SubscriptionModel.findOne({
-    businessId: user.businessId,
+    userId: user._id,
   });
 
   if (subscription?.currentPeriodEnd && now < subscription.currentPeriodEnd) {
@@ -172,7 +172,7 @@ export const initializeSubscriptionPaymentService = async (
   }
 
   const pendingPayment = await PaymentModel.findOne({
-    businessId: user.businessId,
+    userId: user._id,
     status: "pending",
   });
 
@@ -320,7 +320,7 @@ export const initializeSubscriptionPaymentService = async (
       error.code === 11000
     ) {
       const existingPending = await PaymentModel.findOne({
-        businessId: user.businessId,
+        userId: user._id,
         status: "pending",
       });
 
@@ -595,7 +595,7 @@ export const processPaymentByReference = async (reference: string) => {
       }
 
       const existingSubscription = await SubscriptionModel.findOne({
-        businessId: payment.businessId,
+        userId: payment.userId,
       }).session(session);
 
       const activeSubscription =
@@ -627,7 +627,7 @@ export const processPaymentByReference = async (reference: string) => {
       }
 
       const subscription = await SubscriptionModel.findOneAndUpdate(
-        { businessId: payment.businessId },
+        { userId: payment.userId },
         {
           $set: {
             plan: payment.plan,
