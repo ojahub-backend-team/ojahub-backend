@@ -1,4 +1,5 @@
 import SubscriptionModel from "../models/subscription.model.js";
+import BusinessModel from "../models/business.model.js";
 import UserModel from "../models/user.model.js";
 import {
   PLANS,
@@ -19,17 +20,20 @@ export type SubscriptionState = {
   subscription: SubscriptionDto | null;
 };
 
-export const getSubscriptionStateForBusiness = async (
-  businessId: string,
+const NO_SUBSCRIPTION: SubscriptionState = {
+  status: "none",
+  canWrite: false,
+  subscription: null,
+};
+
+// The subscription belongs to the user, so every answer starts here
+export const getSubscriptionStateForUserId = async (
+  userId: string,
 ): Promise<SubscriptionState> => {
-  const sub = await SubscriptionModel.findOne({ businessId });
+  const sub = await SubscriptionModel.findOne({ userId });
 
   if (!sub) {
-    return {
-      status: "none",
-      canWrite: false,
-      subscription: null,
-    };
+    return NO_SUBSCRIPTION;
   }
 
   const dto = toSubscriptionDto(sub);
@@ -39,6 +43,19 @@ export const getSubscriptionStateForBusiness = async (
     canWrite: dto.status !== "expired",
     subscription: dto,
   };
+};
+
+//Used by the expiry gate: business -> its owner -> the owner's subscription
+export const getSubscriptionStateForBusiness = async (
+  businessId: string,
+): Promise<SubscriptionState> => {
+  const business = await BusinessModel.findById(businessId).select("owner");
+
+  if (!business?.owner) {
+    return NO_SUBSCRIPTION;
+  }
+
+  return getSubscriptionStateForUserId(business.owner.toString());
 };
 
 type StateResult =
@@ -66,9 +83,7 @@ export const getSubscriptionStateForUserService = async (
     };
   }
 
-  const state = await getSubscriptionStateForBusiness(
-    user.businessId.toString(),
-  );
+  const state = await getSubscriptionStateForUserId(userId);
 
   return { success: true, state };
 };

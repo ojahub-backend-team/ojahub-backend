@@ -6,7 +6,7 @@ import {
 
 export interface ISubscription extends Document {
   _id: mongoose.Types.ObjectId;
-  businessId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId; // one subscription per account, covering all the user's businesses
   plan: SubscriptionPlanId;
   priceKobo: number;
   trialStartedAt?: Date;
@@ -18,9 +18,9 @@ export interface ISubscription extends Document {
 
 const SubscriptionSchema: Schema<ISubscription> = new Schema(
   {
-    businessId: {
+    userId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Business",
+      ref: "User",
       required: true,
       unique: true,
     },

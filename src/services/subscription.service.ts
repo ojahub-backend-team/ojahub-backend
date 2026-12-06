@@ -110,9 +110,9 @@ export const choosePlanService = async (
     };
   }
 
-  const businessId = user.businessId;
+  // The subscription belongs to the user, so every lookup uses the user's ID
 
-  const existing = await SubscriptionModel.findOne({ businessId });
+  const existing = await SubscriptionModel.findOne({ userId: user._id });
   const now = new Date();
 
   if (existing) {
@@ -186,7 +186,7 @@ export const choosePlanService = async (
   // A user must not start a free trial while an unresolved
   // paid transaction exists for the same business.
   const pendingPayment = await PaymentModel.findOne({
-    businessId,
+    userId: user._id,
     status: "pending",
   });
 
@@ -205,8 +205,9 @@ export const choosePlanService = async (
   let subscription;
 
   try {
+    // $setOnInsert only runs when the record is created, so the trial can never restart.
     subscription = await SubscriptionModel.findOneAndUpdate(
-      { businessId },
+      { userId: user._id },
       {
         $setOnInsert: {
           plan: FREE_TRIAL_PLAN_ID,
@@ -243,7 +244,7 @@ export const choosePlanService = async (
   return {
     success: true,
     type: "trial",
-    message: "Your 7-day free trial has started.",
+    message: `Your ${TRIAL_DAYS}-day free trial has started.`,
     subscription: toSubscriptionDto(subscription),
     onboardingStep: 4,
   };
