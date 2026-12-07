@@ -3,6 +3,10 @@ import LocationModel from "../models/location.model.js";
 import StockLevelModel from "../models/stockLevel.model.js";
 import StockMovementModel from "../models/stockMovement.model.js";
 import UserModel from "../models/user.model.js";
+import BusinessModel from "../models/business.model.js";
+import SubscriptionModel from "../models/subscription.model.js";
+import { getReportedOnboardingStep } from "../utils/onboardingProgress.js";
+import { getReportedStepForUser } from "./onboardingProgress.service.js";
 
 type Step3Data = {
   name: string;
@@ -48,14 +52,31 @@ export const saveFirstProductService = async (
       message: "Save your business details first",
     };
   }
-  if (user.onboardingStep < 2) {
+
+  const business = await BusinessModel.findOne({
+    _id: user.businessId,
+    owner: user._id,
+  }).select("onboardingStep");
+
+  if (!business) {
+    return {
+      success: false,
+      status: 403,
+      message: "Save your business details first",
+    };
+  }
+
+  if (business.onboardingStep < 2) {
     return {
       success: false,
       status: 403,
       message: "Save your first location first",
     };
   }
-  if (user.onboardingStep >= 4) {
+
+  // Setup is complete once this business finished step 3 AND the user chose a plan
+  const hasPlan = Boolean(await SubscriptionModel.exists({ userId: user._id }));
+  if (getReportedOnboardingStep(business.onboardingStep, hasPlan) >= 4) {
     return {
       success: false,
       status: 409,
@@ -106,7 +127,7 @@ export const saveFirstProductService = async (
     { productId: product._id, locationId: location._id, type: "opening" },
     {
       $set: {
-        businessId: user.businessId,
+        businessId: business._Id,
         quantityChange: data.quantity,
         balanceAfter: data.quantity,
         createdBy: user._id,
@@ -115,8 +136,11 @@ export const saveFirstProductService = async (
     { upsert: true, runValidators: true, setDefaultsOnInsert: true },
   );
 
-  // Only ever raises the step, never lowers it
-  await UserModel.updateOne({ _id: user._id }, { $max: { onboardingStep: 3 } });
+  // Only ever raises the business's step, never lowers it
+  await BusinessModel.updateOne(
+    { _id: business._id },
+    { $max: { onboardingStep: 3 } },
+  );
 
   return {
     success: true,
@@ -131,7 +155,10 @@ export const saveFirstProductService = async (
       locationId: location._id.toString(),
       quantity: data.quantity,
     },
-    onboardingStep: Math.max(user.onboardingStep, 3),
+    onboardingStep: await getReportedStepForUser(
+      user._id.toString(),
+      business._id.toString(),
+    ),
   };
 };
 
@@ -146,7 +173,16 @@ export const skipFirstProductService = async (
   if (!user.businessId) {
     return { success: false, status: 403, message: "Save your business first" };
   }
-  if (user.onboardingStep < 2) {
+
+  const business = await BusinessModel.findOne({
+    _id: user.businessId,
+    owner: user._id,
+  }).select("onboardingStep");
+
+  if (!business) {
+    return { success: false, status: 403, message: "Save your business first" };
+  }
+  if (business.onboardingStep < 2) {
     return {
       success: false,
       status: 403,
@@ -154,11 +190,17 @@ export const skipFirstProductService = async (
     };
   }
 
-  await UserModel.updateOne({ _id: user._id }, { $max: { onboardingStep: 3 } });
+  await BusinessModel.updateOne(
+    { _id: business._id },
+    { $max: { onboardingStep: 3 } },
+  );
 
   return {
     success: true,
     message: "Product step skipped",
-    onboardingStep: Math.max(user.onboardingStep, 3),
+    onboardingStep: await getReportedStepForUser(
+      user.id.toString(),
+      business.id.toString(),
+    ),
   };
 };

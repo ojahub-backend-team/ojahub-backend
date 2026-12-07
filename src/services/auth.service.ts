@@ -10,6 +10,7 @@ import { validatePassword } from "../utils/password.js";
 import { OAuth2Client } from "google-auth-library";
 import { env } from "../config/keys.js";
 import logger from "../config/logger.js";
+import { getReportedStepForUser } from "./onboardingProgress.service.js";
 
 const googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
@@ -651,6 +652,9 @@ export const getCurrentUserService = async (userId: string) => {
     role: user.role,
     businessId: user.businessId?.toString(),
     emailVerified: user.emailVerified,
-    onboardingStep: user.onboardingStep,
+    onboardingStep: await getReportedStepForUser(
+      user._id.toString(),
+      user.businessId?.toString(),
+    ),
   };
 };

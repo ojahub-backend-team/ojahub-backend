@@ -2,7 +2,9 @@ import BusinessModel from "../models/business.model.js";
 import LocationModel from "../models/location.model.js";
 import ProductModel from "../models/product.model.js";
 import StockLevelModel from "../models/stockLevel.model.js";
+import SubscriptionModel from "../models/subscription.model.js";
 import UserModel from "../models/user.model.js";
+import { getReportedOnboardingStep } from "../utils/onboardingProgress.js";
 
 type OnboardingState = {
   onboardingStep: number;
@@ -34,20 +36,23 @@ type StateResult =
 export const getOnboardingStateService = async (
   userId: string,
 ): Promise<StateResult> => {
-  const user = await UserModel.findById(userId).select(
-    "businessId onboardingStep",
-  );
+  const user = await UserModel.findById(userId).select("businessId");
 
   if (!user) {
     return { success: false, status: 404, message: "User not found" };
   }
 
-  // Step 0: nothing saved yet. This is a normal answer, not an error.
-  if (!user.businessId) {
+  // The active business must belong to this user
+  const business = user.businessId
+    ? await BusinessModel.findOne({ _id: user.businessId, owner: user._id })
+    : null;
+
+  // Nothing saved yet: a normal answer, not an error
+  if (!business) {
     return {
       success: true,
       state: {
-        onboardingStep: user.onboardingStep,
+        onboardingStep: 0,
         business: null,
         location: null,
         product: null,
@@ -55,11 +60,11 @@ export const getOnboardingStateService = async (
     };
   }
 
-  // Every lookup is filtered by the business ID stored on the user, never by the request
-  const [business, location, product] = await Promise.all([
-    BusinessModel.findById(user.businessId),
-    LocationModel.findOne({ businessId: user.businessId, isDefault: true }),
-    ProductModel.findOne({ businessId: user.businessId, source: "onboarding" }),
+  // Every lookup is filtered by the business we just proved the user owns
+  const [location, product, subscription] = await Promise.all([
+    LocationModel.findOne({ businessId: business._id, isDefault: true }),
+    ProductModel.findOne({ businessId: business._id, source: "onboarding" }),
+    SubscriptionModel.exists({ userId: user._id }),
   ]);
 
   const stock =
@@ -73,15 +78,16 @@ export const getOnboardingStateService = async (
   return {
     success: true,
     state: {
-      onboardingStep: user.onboardingStep,
-      business: business
-        ? {
-            _id: business._id.toString(),
-            name: business.name,
-            category: business.category,
-            businessLocation: business.businessLocation,
-          }
-        : null,
+      onboardingStep: getReportedOnboardingStep(
+        business.onboardingStep,
+        Boolean(subscription),
+      ),
+      business: {
+        _id: business._id.toString(),
+        name: business.name,
+        category: business.category,
+        businessLocation: business.businessLocation,
+      },
       location: location
         ? {
             _id: location._id.toString(),

@@ -1,5 +1,7 @@
 import LocationModel, { type LocationType } from "../models/location.model.js";
 import UserModel from "../models/user.model.js";
+import BusinessModel from "../models/business.model.js";
+import { getReportedStepForUser } from "./onboardingProgress.service.js";
 
 type Step2Data = {
   name: string;
@@ -40,9 +42,23 @@ export const saveFirstLocationService = async (
     };
   }
 
+  //The active business must really belong to this user
+  const business = await BusinessModel.findOne({
+    _id: user.businessId,
+    owner: user._id,
+  }).select("_id");
+
+  if (!business) {
+    return {
+      success: false,
+      status: 403,
+      message: "save your business details first",
+    };
+  }
+
   //Repeatable: update the default location if it exists, create it if not
   const location = await LocationModel.findOneAndUpdate(
-    { businessId: user.businessId, isDefault: true },
+    { businessId: business._id, isDefault: true },
     {
       $set: {
         name: data.name,
@@ -59,8 +75,11 @@ export const saveFirstLocationService = async (
     },
   );
 
-  // Only ever raises the step, never lowers it
-  await UserModel.updateOne({ _id: user._id }, { $max: { onboardingStep: 2 } });
+  // Only ever raises the business's step, never lowers it
+  await BusinessModel.updateOne(
+    { _id: business._id },
+    { $max: { onboardingStep: 2 } },
+  );
 
   return {
     success: true,
@@ -72,6 +91,9 @@ export const saveFirstLocationService = async (
       address: location.address,
       isDefault: location.isDefault,
     },
-    onboardingStep: Math.max(user.onboardingStep, 2),
+    onboardingStep: await getReportedStepForUser(
+      user._id.toString(),
+      business._id.toString(),
+    ),
   };
 };

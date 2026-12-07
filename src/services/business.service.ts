@@ -1,5 +1,6 @@
 import BusinessModel from "../models/business.model.js";
 import UserModel from "../models/user.model.js";
+import { getReportedStepForUser } from "./onboardingProgress.service.js";
 
 export const BUSINESS_CATEGORIES = [
   "Fabrics",
@@ -41,32 +42,50 @@ export const saveBusinessStep1Service = async (
     return { success: false, status: 404, message: "User not found" };
   }
 
-  //Repeatable: update the existing business instead of creating a second one
+  // Repeatable: update the user's ACTIVE business if there is one, otherwise create the first.
+  // Extra businesses are created from the "my businesses" endpoint, not here.
   let business = user.businessId
-    ? await BusinessModel.findById(user.businessId)
-    : await BusinessModel.findOne({ owner: user._id });
+    ? await BusinessModel.findById({ _id: user.businessId, owner: user._id })
+    : null;
 
   let created = false;
 
-  if (business) {
-    business.name = data.name;
-    business.category = data.category;
-    business.businessLocation = data.businessLocation;
-    if (!business.owner) business.owner = user._id;
-    await business.save();
-  } else {
-    business = await BusinessModel.create({ ...data, owner: user._id });
-    created = true;
+  try {
+    if (business) {
+      business.name = data.name;
+      business.category = data.category;
+      business.businessLocation = data.businessLocation;
+      if (business.onboardingStep < 1) business.oboardingStep = 1;
+      await business.save();
+    } else {
+      business = await BusinessModel.create({
+        ...data,
+        owner: user._id,
+        onboardingStep: 1,
+      });
+      created = true;
+    }
+  } catch (error) {
+    // The owner already has a business with this name (any capitalisation)
+    if ((error as { code?: number }).code === 11000) {
+      return {
+        success: false,
+        status: 409,
+        message: "You already have a business with this name",
+      };
+    }
+    throw error;
   }
 
-  try {
-    user.businessId = business._id;
-    if (user.onboardingStep < 1) user.onboardingStep = 1;
-    await user.save();
-  } catch (error) {
-    // Keep it atomic; if the user could not be updated, remove the business we just made
-    if (created) await BusinessModel.deleteOne({ _id: business._id });
-    throw error;
+  if (created) {
+    try {
+      user.businessId = business._id;
+      await user.save();
+    } catch (error) {
+      //keep it atomic: if the user could not be updated, remove the business we just made
+      await BusinessModel.deleteOne({ _id: business._id });
+      throw error;
+    }
   }
 
   return {
@@ -78,6 +97,9 @@ export const saveBusinessStep1Service = async (
       category: business.category,
       businessLocation: business.businessLocation,
     },
-    onboardingStep: user.onboardingStep,
+    onboardingStep: await getReportedStepForUser(
+      user._id.toString(),
+      business._id.toString(),
+    ),
   };
 };
