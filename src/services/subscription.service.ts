@@ -1,6 +1,7 @@
 import SubscriptionModel from "../models/subscription.model.js";
 import PaymentModel from "../models/payment.model.js";
 import UserModel from "../models/user.model.js";
+import BusinessModel from "../models/business.model.js";
 import {
   FREE_TRIAL_PLAN_ID,
   PLANS,
@@ -82,9 +83,7 @@ export const choosePlanService = async (
   userId: string,
   planId: SubscriptionPlanId,
 ): Promise<ChoosePlanResult> => {
-  const user = await UserModel.findById(userId).select(
-    "businessId onboardingStep",
-  );
+  const user = await UserModel.findById(userId).select("businessId");
 
   if (!user) {
     return {
@@ -102,14 +101,19 @@ export const choosePlanService = async (
     };
   }
 
-  if (user.onboardingStep < 3) {
+  // The active business must belong to this user and have finished steps 1 to 3
+  const business = await BusinessModel.findOne({
+    _id: user.businessId,
+    owner: user._id,
+  }).select("onboardingStep");
+
+  if (!business || business.onboardingStep < 3) {
     return {
       success: false,
       status: 400,
       message: "Finish the earlier setup steps before choosing a plan.",
     };
   }
-
   // The subscription belongs to the user, so every lookup uses the user's ID
 
   const existing = await SubscriptionModel.findOne({ userId: user._id });
@@ -167,7 +171,7 @@ export const choosePlanService = async (
           ? "Continue your existing Paystack payment."
           : "Continue to Paystack to complete your payment.",
         payment,
-        onboardingStep: user.onboardingStep,
+        onboardingStep: business.onboardingStep,
       };
     } catch (error) {
       if (error instanceof PaymentServiceError) {
@@ -238,8 +242,6 @@ export const choosePlanService = async (
   if (!subscription) {
     throw new Error("Could not start the free trial.");
   }
-
-  await UserModel.updateOne({ _id: user._id }, { $max: { onboardingStep: 4 } });
 
   return {
     success: true,

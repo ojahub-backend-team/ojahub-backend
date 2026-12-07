@@ -651,18 +651,7 @@ export const processPaymentByReference = async (reference: string) => {
         );
       }
 
-      const onboardingUpdate = await UserModel.updateOne(
-        { _id: payment.userId },
-        { $max: { onboardingStep: 4 } },
-        { session },
-      );
-
-      if (onboardingUpdate.matchedCount === 0) {
-        throw new PaymentServiceError(
-          "Could not update the user's onboarding progress.",
-          500,
-        );
-      }
+  
 
       await PaymentModel.updateOne(
         { _id: payment._id },
