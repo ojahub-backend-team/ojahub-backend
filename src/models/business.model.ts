@@ -34,8 +34,7 @@ const BusinessSchema: Schema<IBusiness> = new Schema(
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      unique: true,
-      sparse: true,
+      required: true,
     },
 
     category: {
