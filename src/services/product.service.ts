@@ -127,7 +127,7 @@ export const saveFirstProductService = async (
     { productId: product._id, locationId: location._id, type: "opening" },
     {
       $set: {
-        businessId: business._Id,
+        businessId: business._id,
         quantityChange: data.quantity,
         balanceAfter: data.quantity,
         createdBy: user._id,
