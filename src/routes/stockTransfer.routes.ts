@@ -10,9 +10,10 @@ import {
   receiveStockTransferController,
 } from "../controllers/stockTransfer.controller.js";
 import { createStockTransferSchema } from "../validators/stockTransfer.validator.js";
+import {requireActiveSubscription} from "../middlewares/subscription.middleware.js";
 
 const router = Router();
-router.use(verifySession, requireBusiness);
+router.use(verifySession, requireBusiness, requireActiveSubscription);
 router.post("/", validate(createStockTransferSchema), createStockTransferController);
 router.post("/:transferId/dispatch", dispatchStockTransferController);
 router.post("/:transferId/receive", receiveStockTransferController);
