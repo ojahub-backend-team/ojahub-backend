@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import mongoose from "mongoose";
 import { env } from "../config/keys.js";
 
@@ -196,6 +196,18 @@ const main = async (): Promise<void> => {
   await writeFile(`${folder}/businesses.json`, serialise(businesses));
   await writeFile(`${folder}/subscriptions.json`, serialise(subscriptions));
   log(`\nBackup written to ${folder}`);
+
+  // Read the backup back. If it is incomplete, stop here: nothing has been changed yet.
+  for (const [file, expected] of [
+    ["businesses.json", businesses.length],
+    ["subscriptions.json", subscriptions.length],
+  ] as const) {
+    const saved = JSON.parse(await readFile(`${folder}/${file}`, "utf8"));
+    if (!Array.isArray(saved) || saved.length !== expected) {
+      throw new Error(`Backup check failed for ${file}. Nothing was changed.`);
+    }
+  }
+  log("Backup verified");
 
   // 2. Drop the old indexes BEFORE converting (many documents would otherwise look like duplicates)
   for (const item of indexesToDrop) {
