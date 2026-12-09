@@ -13,6 +13,7 @@ const getArg = (name: string): string | undefined =>
 
 const dbName = getArg("db");
 const apply = args.includes("--apply");
+const deleteOrphans = args.includes("--delete-orphans");
 
 const log = (message: string): void => console.log(message);
 
@@ -200,6 +201,17 @@ const main = async (): Promise<void> => {
   for (const item of indexesToDrop) {
     await db.collection(item.collection).dropIndex(item.name);
     log(`Dropped ${item.collection}.${item.name}`);
+  }
+
+  // Businesses nobody owns and nobody uses: delete them (they are in the backup above).
+  // Left alone, two of them with the same name would stop the new unique index from building.
+  if (deleteOrphans && orphans.length) {
+    const result = await db.collection("businesses").deleteMany({
+      _id: { $in: orphans.map((id) => new mongoose.Types.ObjectId(id)) },
+    });
+    log(
+      `Deleted ${result.deletedCount} orphan businesses (they are in the backup)`,
+    );
   }
 
   // 3. Convert the data
