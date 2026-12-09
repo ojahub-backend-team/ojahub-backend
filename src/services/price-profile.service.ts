@@ -79,7 +79,9 @@ export const createDefaultPriceProfilesService = async (
     })),
   );
 
-  return PriceProfileModel.find({ businessId }).sort({ createdAt: 1 }).lean();
+  return PriceProfileModel.find({ businessId })
+    .sort({ isDefault: -1, defaultDiscountPercentage: 1 })
+    .lean();
 };
 
 // Retrieves business profiles, creating missing standard profiles on first access.
@@ -116,7 +118,7 @@ export const getPriceProfilesService = async (
   const skip = (page - 1) * limit;
   const [profiles, totalProfiles] = await Promise.all([
     PriceProfileModel.find(filter)
-      .sort({ createdAt: 1 })
+      .sort({ isDefault: -1, defaultDiscountPercentage: 1 })
       .skip(skip)
       .limit(limit)
       .lean(),
