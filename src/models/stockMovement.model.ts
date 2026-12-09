@@ -10,6 +10,14 @@ export const MOVEMENT_TYPES = [
   "sale",
 ] as const;
 
+//Figma "What happened?" on the Damage tab
+export const DAMAGE_REASONS = [
+  "damaged",
+  "stolen",
+  "expired",
+  "other",
+] as const;
+
 export interface IStockMovement extends Document {
   _id: mongoose.Types.ObjectId;
   businessId: mongoose.Types.ObjectId;
@@ -17,6 +25,8 @@ export interface IStockMovement extends Document {
   locationId: mongoose.Types.ObjectId;
   transferId?: mongoose.Types.ObjectId;
   type: (typeof MOVEMENT_TYPES)[number];
+  reason?: (typeof DAMAGE_REASONS)[number];
+  note?: string;
   quantityChange: number;
   balanceAfter: number;
   createdBy?: mongoose.Types.ObjectId;
@@ -39,6 +49,17 @@ const StockMovementSchema: Schema<IStockMovement> = new Schema(
     },
     transferId: { type: Schema.Types.ObjectId, ref: "StockTransfer" },
     type: { type: String, enum: [...MOVEMENT_TYPES], required: true },
+    reason: {
+      type: String,
+      enum: [...DAMAGE_REASONS],
+      required: [
+        function (this: { type?: string }) {
+          return this.type === "damaged";
+        },
+        "A reason is required when stock is written off",
+      ],
+    },
+    note: { type: String, trim: true, maxlength: 300 },
     quantityChange: {
       type: Number,
       required: true,
