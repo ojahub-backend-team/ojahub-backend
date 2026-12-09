@@ -87,7 +87,16 @@ export const getPriceProfilesService = async (
   businessId: mongoose.Types.ObjectId,
   options: GetPriceProfilesOptions,
 ): Promise<GetPriceProfilesResult> => {
-  await createDefaultPriceProfilesService(businessId);
+  //Reading must not write: seed only for a business that has no profiles at all yet
+
+  if (!(await PriceProfileModel.exists({ businessId }))) {
+    try {
+      await createDefaultPriceProfilesService(businessId);
+    } catch (error) {
+      //Another request seeded tham at the same moment: that is fine
+      if ((error as { code?: number }).code !== 11000) throw error;
+    }
+  }
 
   const page = options.page ?? 1;
   const limit = options.limit ?? 10;

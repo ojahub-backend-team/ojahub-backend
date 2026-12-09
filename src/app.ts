@@ -19,6 +19,7 @@ import subscriptionRoutes from "./routes/subscription.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import paystackWebhookRoutes from "./routes/paystack-webhook.routes.js";
 import businessRoutes from "./routes/business.routes.js";
+import priceProfileRoutes from "./routes/price-profile.routes.js";
 
 declare global {
   namespace Express {
@@ -103,10 +104,14 @@ app.use("/api/auth", authRoutes);
 app.use("/api/onboarding", onboardingRoutes);
 app.use("/api/subscription", subscriptionRoutes);
 app.use("/api/payment", paymentRoutes);
-app.use("/api/businesses", businessRoutes);  
+app.use("/api/businesses", businessRoutes);
+
+app.use("/api/price-profiles", priceProfileRoutes);
 
 //handle 404 and global error
 app.use(notFoundRoutes);
 app.use(appErrorHandler);
 
 export default app;
+
+//2026-12-15T12:38:44.625Z

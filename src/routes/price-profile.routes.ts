@@ -8,22 +8,19 @@ import {
   requireBusiness,
   verifySession,
 } from "../middlewares/auth.middleware.js";
+import { requireActiveSubscription } from "../middlewares/subscription.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
 import { updatePriceProfileSchema } from "../validators/price-profile.validator.js";
 
-// Creates the price profile API router.
 const router = Router();
 
-// Requires an authenticated user with a completed business profile.
-router.use(verifySession, requireBusiness);
+// Login and an active business are required. The gate lets reads through
+// and blocks writes once the owner's subscription has ended.
 
-// Retrieves the three standard price profiles for the business.
+router.use(verifySession, requireBusiness, requireActiveSubscription);
+
 router.get("/", getPriceProfilesController);
-
-// Retrieves one price profile by ID.
 router.get("/:profileId", getPriceProfileByIdController);
-
-// Updates the name, description or default discount of a profile.
 router.put(
   "/:profileId",
   validate(updatePriceProfileSchema),
