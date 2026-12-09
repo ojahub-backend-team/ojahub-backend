@@ -29,3 +29,9 @@ Notes for the frontend:
 | T-X7 | POST (gated route) | No session | 401 | 401 | Pass | 20 Nov 2026 |
 
 Business routes return 403 with details.code = SUBSCRIPTION_REQUIRED (go to the plan screen) or SUBSCRIPTION_EXPIRED (show the plan-ended screen). ONBOARDING_REQUIRED means finish setup first. The gate was tested on a temporary route, which has since been removed. It is attached to the real business routes from Sprint 2.
+
+| T-X1 | POST (gated route) | Trial running, ownership-based gate | 200 | 200 | Pass | 9 Dec 2026 |
+| T-X2 | POST (gated route) | Trial expired | 403, code SUBSCRIPTION_EXPIRED | 403, code SUBSCRIPTION_EXPIRED | Pass | 9 Dec 2026 |
+| T-X3 | GET (gated route) | Expired | 200 (reads always pass) | 200 | Pass | 9 Dec 2026 |
+| T-X4 | POST (gated route) | Expired, user switches to another of their businesses | Still 403: one subscription covers every business | 403, code SUBSCRIPTION_EXPIRED | Pass | 9 Dec 2026 |
+| T-X5 | POST (gated route) | Trial date restored | 200 | 200 | Pass | 9 Dec 2026 |
