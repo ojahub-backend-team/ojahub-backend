@@ -1,6 +1,8 @@
 import BusinessModel from "../models/business.model.js";
 import UserModel from "../models/user.model.js";
+import logger from "../config/logger.js";
 import { getReportedStepForUser } from "./onboardingProgress.service.js";
+import { createDefaultPriceProfilesService } from "./price-profile.service.js";
 
 export const BUSINESS_CATEGORIES = [
   "Fabrics",
@@ -45,7 +47,7 @@ export const saveBusinessStep1Service = async (
   // Repeatable: update the user's ACTIVE business if there is one, otherwise create the first.
   // Extra businesses are created from the "my businesses" endpoint, not here.
   let business = user.businessId
-    ? await BusinessModel.findById({ _id: user.businessId, owner: user._id })
+    ? await BusinessModel.findOne({ _id: user.businessId, owner: user._id })
     : null;
 
   let created = false;
@@ -55,7 +57,7 @@ export const saveBusinessStep1Service = async (
       business.name = data.name;
       business.category = data.category;
       business.businessLocation = data.businessLocation;
-      if (business.onboardingStep < 1) business.oboardingStep = 1;
+      if (business.onboardingStep < 1) business.onboardingStep = 1;
       await business.save();
     } else {
       business = await BusinessModel.create({
@@ -82,9 +84,20 @@ export const saveBusinessStep1Service = async (
       user.businessId = business._id;
       await user.save();
     } catch (error) {
-      //keep it atomic: if the user could not be updated, remove the business we just made
+      // Keep it atomic: if the user could not be updated, remove the business we just made
       await BusinessModel.deleteOne({ _id: business._id });
       throw error;
+    }
+
+    // Every new business starts with its three price profiles.
+    // If this fails the business is still fine: the profiles list creates them on first open.
+    try {
+      await createDefaultPriceProfilesService(business._id);
+    } catch (error) {
+      logger.error(
+        { err: error, businessId: business._id.toString() },
+        "Could not create the default price profiles",
+      );
     }
   }
 
@@ -92,7 +105,7 @@ export const saveBusinessStep1Service = async (
     success: true,
     message: "Business details saved",
     business: {
-      _id: business.id.toString(),
+      _id: business._id.toString(),
       name: business.name,
       category: business.category,
       businessLocation: business.businessLocation,

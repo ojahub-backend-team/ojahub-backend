@@ -1,7 +1,9 @@
 import BusinessModel from "../models/business.model.js";
 import UserModel from "../models/user.model.js";
+import logger from "../config/logger.js";
 import { BUSINESS_CATEGORIES } from "./business.service.js";
 import { getReportedStepForUser } from "./onboardingProgress.service.js";
+import { createDefaultPriceProfilesService } from "./price-profile.service.js";
 
 export const MAX_BUSINESSES_PER_USER = 5;
 
@@ -133,6 +135,17 @@ export const createBusinessService = async (
     //keep it atomic: if the user could not be updated, removed the business we just made
     await BusinessModel.deleteOne({ _id: business._id });
     throw error;
+  }
+
+  //Every new business starts with its three price profiles
+  // If this fails the business is still fine; the profiles list creates them on first open
+  try {
+    await createDefaultPriceProfilesService(business._id);
+  } catch (error) {
+    logger.error(
+      { err: error, businessId: business._id.toString() },
+      "Could not create the default price profiles",
+    );
   }
 
   return {
