@@ -9,6 +9,7 @@ import BusinessModel from "../models/business.model.js";
 import LocationModel from "../models/location.model.js";
 import ProductModel from "../models/product.model.js";
 import type { CreateStockTransferInput } from "../validators/stockTransfer.validator.js";
+import { nextSequence } from "../models/counter.model.js";
 
 type Failure = { success: false; status: number; message: string };
 type Success<T> = { success: true; status: number; message: string; data: T };
@@ -22,7 +23,8 @@ const isDuplicateKeyError = (error: unknown): boolean =>
   "code" in error &&
   (error as { code?: number }).code === 11000;
 
-const validIds = (...ids: string[]) => ids.every((id) => Types.ObjectId.isValid(id));
+const validIds = (...ids: string[]) =>
+  ids.every((id) => Types.ObjectId.isValid(id));
 
 export const createStockTransferService = async (
   userId: string,
@@ -51,6 +53,24 @@ export const createStockTransferService = async (
       message: "Source and destination locations must be different.",
     };
   }
+
+  // Merge repeated products into one line (5 + 3 of the same product becomes 8)
+  const quantityByProduct = new Map<string, number>();
+  for (const item of input.items) {
+    const key = item.productId.toLowerCase();
+    quantityByProduct.set(
+      key,
+      (quantityByProduct.get(key) ?? 0) + item.quantity,
+    );
+  }
+  const mergedItems = Array.from(
+    quantityByProduct,
+    ([productId, quantity]) => ({
+      productId,
+      quantity,
+    }),
+  );
+
   const business = await BusinessModel.exists({ _id: businessId });
   if (!business) {
     return { success: false, status: 404, message: "Business not found." };
@@ -71,7 +91,7 @@ export const createStockTransferService = async (
     };
   }
 
-  const productIds = input.items.map((item) => item.productId);
+  const productIds = mergedItems.map((item) => item.productId);
   const products = await ProductModel.find({
     _id: { $in: productIds },
     businessId,
@@ -87,11 +107,15 @@ export const createStockTransferService = async (
     };
   }
 
+  const sequence = await nextSequence(`transfer:${businessId}`);
+  const reference = `TRF-${String(sequence).padStart(4, "0")}`;
+
   const transfer = await StockTransferModel.create({
     businessId,
+    reference,
     sourceLocationId: input.sourceLocationId,
     destinationLocationId: input.destinationLocationId,
-    items: input.items,
+    items: mergedItems,
     notes: input.notes,
     status: "requested",
     requestedBy: userId,
@@ -248,7 +272,9 @@ export const dispatchStockTransferService = async (
         data: updated,
       };
     });
-    return response ?? { success: false, status: 500, message: "Dispatch failed." };
+    return (
+      response ?? { success: false, status: 500, message: "Dispatch failed." }
+    );
   } catch (error) {
     if (error instanceof StockConflictError) {
       return { success: false, status: 409, message: error.message };
@@ -296,10 +322,10 @@ export const receiveStockTransferService = async (
         return;
       }
 
-     const destination = await LocationModel.exists({
-       _id: transfer.destinationLocationId,
-       businessId,
-     }).session(session);
+      const destination = await LocationModel.exists({
+        _id: transfer.destinationLocationId,
+        businessId,
+      }).session(session);
       if (!destination) {
         response = {
           success: false,
@@ -395,4 +421,49 @@ export const receiveStockTransferService = async (
   } finally {
     await session.endSession();
   }
+};
+
+export const cancelStockTransferService = async (
+  userId: string,
+  businessId: string,
+  transferId: string,
+): Promise<Result<IStockTransfer>> => {
+  if (!validIds(userId, businessId, transferId)) {
+    return { success: false, status: 400, message: "Invalid ID provided." };
+  }
+
+  // One atomic update: only a transfer that has not left the origin can be cancelled,
+  // and it cannot be cancelled and dispatched at the same time
+  const updated = await StockTransferModel.findOneAndUpdate(
+    { _id: transferId, businessId, status: "requested" },
+    {
+      $set: {
+        status: "cancelled",
+        cancelledBy: userId,
+        cancelledAt: new Date(),
+      },
+    },
+    { new: true, runValidators: true },
+  );
+
+  if (updated) {
+    return {
+      success: true,
+      status: 200,
+      message: "Stock transfer cancelled.",
+      data: updated,
+    };
+  }
+
+  const existing = await StockTransferModel.exists({
+    _id: transferId,
+    businessId,
+  });
+  return existing
+    ? {
+        success: false,
+        status: 409,
+        message: "Only requested transfers can be cancelled.",
+      }
+    : { success: false, status: 404, message: "Stock transfer not found." };
 };

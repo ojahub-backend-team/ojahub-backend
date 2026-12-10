@@ -5,6 +5,7 @@ import {
 } from "../middlewares/auth.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
 import {
+  cancelStockTransferController,
   createStockTransferController,
   dispatchStockTransferController,
   receiveStockTransferController,
@@ -17,5 +18,6 @@ router.use(verifySession, requireBusiness, requireActiveSubscription);
 router.post("/", validate(createStockTransferSchema), createStockTransferController);
 router.post("/:transferId/dispatch", dispatchStockTransferController);
 router.post("/:transferId/receive", receiveStockTransferController);
+router.post("/:transferId/cancel", cancelStockTransferController);
 
 export default router;
