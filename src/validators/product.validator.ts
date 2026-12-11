@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { object, z } from "zod";
 import { PRODUCT_CATEGORIES } from "../models/product.model.js";
 
 // Validates a MongoDB ID.
@@ -30,6 +30,25 @@ const productPricesSchema = z
     }
   });
 
+// Opening stock: how many units are in each location when the product is created
+const openingStockSchema = z
+  .array(
+    z.object({
+      locationId: objectIdSchema,
+      quantity: z.number().int().min(0),
+    }),
+  )
+  .max(50)
+  .superRefine((rows, ctx) => {
+    const ids = rows.map((row) => row.locationId.toLowerCase());
+    if (new Set(ids).size !== ids.length) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A location can only appear once in the opening stock",
+      });
+    }
+  });
+
 // Validates the data required to create a product.
 export const createProductSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -38,10 +57,12 @@ export const createProductSchema = z.object({
   sku: z.string().trim().max(50).optional(),
   unit: z.string().trim().min(1).max(50),
   prices: productPricesSchema,
+  openingStock: openingStockSchema.optional(),
 });
 
 // Validates partial product updates.
 export const updateProductSchema = createProductSchema
+  .omit({ openingStock: true })
   .partial()
   .strict()
   .refine((data) => Object.keys(data).length > 0, {

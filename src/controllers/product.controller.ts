@@ -29,24 +29,22 @@ type AuthenticatedRequest = Request & {
 // Defines the uploaded product image file type from the image service.
 type UploadedProductImage = Parameters<typeof uploadProductImageService>[2];
 
-// Creates a new product for the authenticated user's business.
+// Create a new product (and its opening stock) for authenticated user's business.
 export const createProductController = tryCatchFn(async (req, res) => {
-  // Retrieves the authenticated user's business ID.
-  const businessId = (req as AuthenticatedRequest).user.businessId;
+  const { _id: userId, businessId } = (req as AuthenticatedRequest).user;
 
-  // Creates the product through the product service.
-  const result = await createProductService(req.body, businessId);
+  const result = await createProductService(req.body, businessId, userId);
 
   if (!result.success) {
     return sendErrorResponse(res, result.status, result.message);
   }
 
-  // Returns the newly created product.
   return sendSuccessResponse(res, 201, {
     success: true,
     message: result.message,
     body: {
       product: result.product,
+      stock: result.stock,
     },
   });
 });

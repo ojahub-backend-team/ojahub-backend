@@ -3,6 +3,10 @@ import ProductModel, { type IProduct } from "../models/product.model.js";
 import PriceProfileModel, {
   type PricingProfileCode,
 } from "../models/price-profile.model.js";
+import LocationModel from "../models/location.model.js";
+import StockLevelModel from "../models/stockLevel.model.js";
+import StockMovementModel from "../models/stockMovement.model.js";
+import session from "express-session";
 
 // One price row: which customer profile, from how many units, at what price (kobo)
 type ProductPriceInput = {
@@ -19,6 +23,7 @@ type CreateProductData = {
   sku?: string;
   unit: string;
   prices: ProductPriceInput[];
+  openingStock?: { locationId: string; quantity: number }[];
 };
 
 // Plain product data returned by product queries.
@@ -50,6 +55,7 @@ type CreateProductResult =
       success: true;
       product: ProductRecord;
       message: string;
+      stock: { locationId: string; quantity: number }[];
     }
   | ServiceError;
 
@@ -227,22 +233,24 @@ const validateProductPrices = async (
   };
 };
 
-// Create a new product for a business.
+// Create a new product for a business, with its opening stock, in one transaction.
 export const createProductService = async (
   formData: CreateProductData,
   businessId: string,
+  userId: string,
 ): Promise<CreateProductResult> => {
   const businessObjectId = getBusinessObjectId(businessId);
 
-  if (!businessObjectId) {
+  if (!businessObjectId || !mongoose.Types.ObjectId.isValid(userId)) {
     return {
       success: false,
       status: 400,
-      message: "Invalid business ID",
+      message: "Invalid business or user ID",
     };
   }
 
-  const { name, description, category, sku, unit, prices } = formData;
+  const { name, description, category, sku, unit, prices, openingStock } =
+    formData;
 
   const priceValidation = await validateProductPrices(prices, businessObjectId);
 
@@ -267,24 +275,111 @@ export const createProductService = async (
     }
   }
 
-  // Save the product without an image.
-  const newProduct = await ProductModel.create({
-    businessId: businessObjectId,
-    name,
-    description,
-    category,
-    sku,
-    unit,
-    prices: priceValidation.prices,
-    image: null,
-  });
+  // Rows with quantity 0 are skipped: they would create empty stock rows.
+  const stockRows = (openingStock ?? []).filter((row) => row.quantity > 0);
 
-  return {
-    success: true,
-    product: newProduct,
-    message: "Product created successfully",
-  };
+  if (stockRows.length > 0) {
+    const locationIds = stockRows.map(
+      (row) => new mongoose.Types.ObjectId(row.locationId),
+    );
+
+    if (new Set(locationIds.map(String)).size !== locationIds.length) {
+      return {
+        success: false,
+        status: 400,
+        message: "A location can only appear once in the opening stock",
+      };
+    }
+
+    const foundLocations = await LocationModel.countDocuments({
+      _id: { $in: locationIds },
+      businessId: businessObjectId,
+      isActive: true,
+    });
+
+    if (foundLocations !== locationIds.length) {
+      return {
+        success: false,
+        status: 400,
+        message: "One or more locations were not found in this business",
+      };
+    }
+  }
+
+  // The product, its stock rows and its opening movements are saved together or not at all.
+  const session = await mongoose.startSession();
+
+  try {
+    let created: ProductRecord | undefined;
+
+    await session.withTransaction(async () => {
+      const [product] = await ProductModel.create(
+        [
+          {
+            businessId: businessObjectId,
+            name,
+            description,
+            category,
+            sku,
+            unit,
+            prices: priceValidation.prices,
+            image: null,
+          },
+        ],
+        { session },
+      );
+
+      if (stockRows.length > 0) {
+        await StockLevelModel.insertMany(
+          stockRows.map((row) => ({
+            businessId: businessObjectId,
+            productId: product._id,
+            locationId: new mongoose.Types.ObjectId(row.locationId),
+            quantity: row.quantity,
+          })),
+          { session },
+        );
+
+        await StockMovementModel.insertMany(
+          stockRows.map((row) => ({
+            businessId: businessObjectId,
+            productId: product._id,
+            locationId: new mongoose.Types.ObjectId(row.locationId),
+            type: "opening",
+            quantityChange: row.quantity,
+            balanceAfter: row.quantity,
+            createdBy: new mongoose.Types.ObjectId(userId),
+          })),
+          { session },
+        );
+      }
+
+      created = product;
+    });
+
+    if (!created) {
+      return {
+        success: false,
+        status: 500,
+        message: "Product could not be created",
+      };
+    }
+
+    return {
+      success: true,
+      product: created,
+      stock: stockRows.map((row) => ({
+        locationId: row.locationId,
+        quantity: row.quantity,
+      })),
+      message: "Product created successfully",
+    };
+  } finally {
+    await session.endSession();
+  }
 };
+
+ 
 
 // Options for retrieving products.
 type GetProductsOptions = {
@@ -421,7 +516,7 @@ export const getProductByIdService = async (
 };
 
 // Data allowed when updating a product.
-type UpdateProductData = Partial<CreateProductData>;
+type UpdateProductData = Partial<Omit<CreateProductData, "openingStock">>;
 
 // Result returned when updating a product.
 type UpdateProductResult =
