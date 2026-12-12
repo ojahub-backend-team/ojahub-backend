@@ -37,6 +37,7 @@ This model stores information about each transfer.
 
 Important fields include:
 - `businessId`: Identifies the business that owns the transfer.
+- `reference`: A readable number such as `TRF-0004`, unique inside one business.
 - `sourceLocationId`: The location sending the stock.
 - `destinationLocationId`: The location receiving the stock.
 - `items`: Products and quantities included in the transfer.
@@ -46,13 +47,16 @@ Important fields include:
 - `receivedBy`: User who confirmed receipt.
 - `dispatchedAt`: Dispatch date and time.
 - `receivedAt`: Receipt date and time.
+- `cancelledBy`: User who cancelled the transfer.
+- `cancelledAt`: Cancellation date and time.
 - `notes`: Additional information about the transfer.
 
-The transfer has three possible statuses:
+The transfer has four possible statuses:
 
-- `requested`
+- `requested` (shown to the trader as "Pending")
 - `in_transit`
 - `received`
+- `cancelled` (only a pending transfer can be cancelled)
 
 Schema validation ensures that a transfer contains at least one product, quantities are positive whole numbers, and the source and destination locations are different.
 
@@ -152,6 +156,19 @@ This service:
 
 The destination does not have to remain active at receipt time. This allows a transfer that was already dispatched to be received even if the destination location is deactivated afterwards.
 
+**4. Cancel Stock Transfer**
+
+`cancelStockTransferService`
+
+This service:
+- Finds the transfer using its ID and business ID.
+- Confirms that its status is `requested`. Other transfers cannot be cancelled.
+- Updates the status to `cancelled` and records who cancelled it and when.
+
+No stock moves, because stock is only taken from the source when a transfer is dispatched.
+
+Each new transfer is also given a readable reference (`TRF-0001`, `TRF-0002`, and so on), numbered separately for each business.
+
 ### D. MongoDB Transactions
 
 MongoDB transactions were used for both dispatching and receiving transfers.
@@ -178,6 +195,7 @@ The routes were implemented in `stockTransfer.routes.ts`.
 All stock transfer routes are protected using:
 - `verifySession`
 - `requireBusiness`
+- `requireActiveSubscription`: reading stays allowed when a plan has ended, but creating, dispatching, receiving and cancelling are blocked.
 
 The routes are mounted in `app.ts` under:
 
@@ -185,12 +203,18 @@ The routes are mounted in `app.ts` under:
 
 ## 4. API Endpoints
 
+
 | Method | Endpoint | Description |
 |---|---|---|
+| GET | `/api/stock-transfers` | List transfers (status filter, paging, column counts) |
+| GET | `/api/stock-transfers/:transferId` | One transfer with its items, progress and the buttons to show |
 | POST | `/api/stock-transfers` | Create a stock transfer |
 | POST | `/api/stock-transfers/:transferId/dispatch` | Dispatch a stock transfer |
 | POST | `/api/stock-transfers/:transferId/receive` | Receive a stock transfer |
+| POST | `/api/stock-transfers/:transferId/cancel` | Cancel a pending transfer |
 
+Request and response shapes, with real examples and every error, are in [API.md](./API.md).
+The test log is in [TESTING.md](./TESTING.md).
 All endpoints require an authenticated session and an active business context.
 
 The business ID is obtained from the authenticated user's session. It is not accepted from the request body or URL.
@@ -433,7 +457,7 @@ The complete transfer flow was successfully repeated after the code review:
 
 `requested → in_transit → received`
 
-A separate cross-business access test and final database index verification remain outstanding.
+Cancel, the subscription gate and cross-business access for dispatch, receive and cancel are logged in [TESTING.md](./TESTING.md). Cross-business access for the new list and detail routes, and the final database index verification, are still outstanding.
 
 ## 7. Important Implementation Considerations
 
