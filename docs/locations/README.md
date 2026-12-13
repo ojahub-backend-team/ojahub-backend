@@ -11,7 +11,7 @@ A location that belongs to another business is answered as 404, exactly like one
 | --- | --- | --- |
 | GET | /api/locations | Lists the business's locations, with a stock summary for each |
 | GET | /api/locations/:locationId | One location with the products stocked there and their status |
-| POST | /api/locations | Creates an additional (non-default) location |
+| PUT | /api/locations/:locationId/default | Makes a location the business's default |
 
 ## GET /api/locations
 
@@ -134,6 +134,35 @@ This response does not include `isActive` or `stock`: a new location is active a
 }
 ```
 
+## PUT /api/locations/:locationId/default
+
+Makes a location the default one for the business ("main location"). No body is needed.
+The old default is unset in the same step, so a business always has exactly one default.
+Calling it on the location that is already the default changes nothing and still returns 200.
+A location that has been deactivated cannot become the default (409).
+
+The list puts the default location first. During onboarding, the location step edits the default location,
+so the frontend should only call `PUT /api/onboarding/location` while the user is still in onboarding.
+
+```json
+{
+  "success": true,
+  "message": "Default location changed",
+  "body": {
+    "location": {
+      "_id": "6b19f9c41cbcdc23327a7faf",
+      "name": "Maza Maza Warehouse",
+      "type": "warehouse",
+      "address": "Maza Maza, Lagos",
+      "isDefault": true,
+      "isActive": true
+    }
+  }
+}
+```
+
+
+
 ## Errors
 
 | Status | Message / code | When |
@@ -144,7 +173,8 @@ This response does not include `isActive` or `stock`: a new location is active a
 | 400 | Validation failed, with `details: [{ field, message }]` | A bad query value or body |
 | 404 | Location not found | Malformed ID, unknown ID, or a location of another business |
 | 409 | A location with this name already exists | POST with a name already used (capitals ignored) |
+| 409 | Activate this location before making it the default | PUT default on a deactivated location |
+| 409 | The default location was changed at the same moment. Please try again | Two requests changed the default at the same time |
 
-## Not available yet
 
 Editing a location, making another one the default, deactivating it, and deleting it.

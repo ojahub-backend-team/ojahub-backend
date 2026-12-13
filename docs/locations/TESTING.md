@@ -15,6 +15,15 @@ Tool: Postman. Account: inisuccesso, active business Test Fabrics Ltd. Stock use
 | T-LR8 | GET /, GET /:id | Other account asks for this business's location | 404 on the detail; the list shows only its own locations | 404, and the list was empty (that account has no locations) | Pass | 11 Dec 2026 |
 | T-LR9 | GET /, POST / | Trial ended | GET 200, POST 403 SUBSCRIPTION_EXPIRED | Reported by tester; response not pasted | Pass (reported) | 11 Dec 2026 |
 
+| T-DL1 | PUT /:id/default | No cookie | 401 | | Not reported | 13 Dec 2026 |
+| T-DL2 | PUT /:id/default, GET / | Make Maza Maza Warehouse the default | 200; the list shows it first and default, and Main Shop is no longer default | As expected | Pass | 13 Dec 2026 |
+| T-DL3 | PUT /:id/default | The same request again | 200, nothing changes | 200, same result | Pass | 13 Dec 2026 |
+| T-DL4 | PUT /:id/default | A malformed ID and an unknown ID | 404 "Location not found" | 404 "Location not found" (two responses) | Pass | 13 Dec 2026 |
+| T-DL5 | PUT /:id/default | Another business's location | 404, and its default is unchanged | A third 404 was not seen | Not confirmed | 13 Dec 2026 |
+| T-DL6 | PUT /:id/default | Trial ended | 403 SUBSCRIPTION_EXPIRED | | Not reported | 13 Dec 2026 |
+| T-DL7 | PUT /:id/default | Make Main Shop the default again (restore the test data) | 200 | 200, Main Shop is the default | Pass | 13 Dec 2026 |
+
+
 Notes
 - "Pass (reported)" means the tester confirmed the result but did not paste the response.
 - The stock numbers come from the `stocklevels` collection of the private test database.
