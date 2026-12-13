@@ -6,7 +6,6 @@ import PriceProfileModel, {
 import LocationModel from "../models/location.model.js";
 import StockLevelModel from "../models/stockLevel.model.js";
 import StockMovementModel from "../models/stockMovement.model.js";
-import session from "express-session";
 
 // One price row: which customer profile, from how many units, at what price (kobo)
 type ProductPriceInput = {
@@ -378,8 +377,6 @@ export const createProductService = async (
     await session.endSession();
   }
 };
-
- 
 
 // Options for retrieving products.
 type GetProductsOptions = {
