@@ -19,8 +19,13 @@ const TRANSIENT_DB_ERRORS = new Set([
   "MongoNotConnectedError",
 ]);
 
-const isTransientDbError = (reason: unknown): boolean =>
-  reason instanceof Error && TRANSIENT_DB_ERRORS.has(reason.name);
+const isTransientDbError = (reason: unknown): boolean => {
+  if (!(reason instanceof Error)) return false;
+  if (TRANSIENT_DB_ERRORS.has(reason.name)) return true;
+
+  const dbError = reason as NodeJS.ErrnoException;
+  return dbError.syscall === "querySrv" && dbError.code === "ECONNREFUSED";
+};
 
 // The only shutdown path: stop taking requests, close the database, then exit
 const shutdown = async (reason: string, exitCode: number): Promise<void> => {

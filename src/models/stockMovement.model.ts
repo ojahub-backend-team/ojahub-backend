@@ -19,6 +19,7 @@ export interface IStockMovement extends Document {
   quantityChange: number;
   balanceAfter: number;
   createdBy?: mongoose.Types.ObjectId;
+  saleId?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -40,11 +41,13 @@ const StockMovementSchema: Schema<IStockMovement> = new Schema(
     quantityChange: { type: Number, required: true },
     balanceAfter: { type: Number, required: true, min: 0 },
     createdBy: { type: Schema.Types.ObjectId, ref: "User" },
+    saleId: { type: Schema.Types.ObjectId, ref: "CustomerSale" },
   },
   { timestamps: true },
 );
 
 StockMovementSchema.index({ businessId: 1, productId: 1, createdAt: -1 });
+StockMovementSchema.index({ businessId: 1, saleId: 1 });
 
 StockMovementSchema.index(
   { productId: 1, locationId: 1, type: 1 },

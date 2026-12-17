@@ -18,6 +18,7 @@ import onboardingRoutes from "./routes/onboarding.routes.js";
 import subscriptionRoutes from "./routes/subscription.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import paystackWebhookRoutes from "./routes/paystack-webhook.routes.js";
+import customerRoutes from "./routes/customer.routes.js";
 
 declare global {
   namespace Express {
@@ -30,13 +31,13 @@ declare global {
 
 const app = express();
 
-//trust proxy
+// Trust proxy
 app.set("trust proxy", 1);
 
-//set up global error handler - (node process level)
+// Set up global error handler - (node process level)
 globalErrorHandlers();
 
-//cors configuration
+// CORS configuration
 const allowedOrigins: string[] = [
   env.CLIENT_URL,
   "http://localhost:5173",
@@ -62,14 +63,16 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
+// Health check
 app.get("/health", (_req, res) => {
   const dbUp = mongoose.connection.readyState === 1;
+
   res
     .status(dbUp ? 200 : 503)
     .json({ status: dbUp ? "ok" : "database unavailable" });
 });
 
-//health check - no logs, session, or rate limiter required
+// Health check - no logs, session, or rate limiter required
 app.use("/health", (req: Request, res: Response) => {
   res.status(200).json({
     status: "success",
@@ -97,13 +100,14 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(compression(compressionOptions));
 app.disable("x-powered-by");
 
-//api routes
+// API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/onboarding", onboardingRoutes);
 app.use("/api/subscription", subscriptionRoutes);
 app.use("/api/payment", paymentRoutes);
+app.use("/api/customers", customerRoutes);
 
-//handle 404 and global error
+// Handle 404 and global errors
 app.use(notFoundRoutes);
 app.use(appErrorHandler);
 

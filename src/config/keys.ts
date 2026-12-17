@@ -1,6 +1,6 @@
 import { config } from "dotenv";
 
-//load up env keys oonly in dev enviornment
+// Load environment variables only in development
 if (process.env.NODE_ENV !== "production") {
   config();
 }
@@ -35,6 +35,8 @@ const ENV_VARS: EnvSpec[] = [
     key: "SESSION_SECRET",
     required: true,
   },
+
+  // Brevo API configuration
   {
     key: "BREVO_API_KEY",
     required: true,
@@ -51,6 +53,14 @@ const ENV_VARS: EnvSpec[] = [
     key: "CLIENT_URL",
     required: true,
   },
+  {
+    key: "BREVO_SMTP_USER",
+    required: true,
+  },
+  {
+    key: "BREVO_SMTP_KEY",
+    required: true,
+  },
 ];
 
 interface Env {
@@ -59,14 +69,15 @@ interface Env {
 
 const env: Env = process.env as Env;
 
-//check required keys on start up
+// Check required keys on startup
 const requiredKeys = ENV_VARS.filter((item) => item.required);
-//find missing keys from required keys
+
+// Find missing keys
 const missingKeys = requiredKeys.filter((item) => !env[item.key]);
 
 if (missingKeys.length > 0) {
   throw new Error(
-    `Missing required env key: ${missingKeys.map((k) => k.key).join(" , ")}`,
+    `Missing required env key: ${missingKeys.map((k) => k.key).join(", ")}`,
   );
 }
 

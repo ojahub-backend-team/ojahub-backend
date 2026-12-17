@@ -73,9 +73,6 @@ export const requireBusiness = async (
   next: NextFunction,
 ) => {
   try {
-    if (req.user?.businessId) return next();
-
-    // Session may be stale (e.g. onboarding done on another device): check the database
     const user = await userModel.findById(req.user?._id).select("businessId");
 
     if (!user?.businessId) {

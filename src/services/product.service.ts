@@ -86,7 +86,7 @@ export const saveFirstProductService = async (
         unit: data.unit,
         isActive: true,
         priceTiers: [
-          { tierName: "retail", minimumQuantity: 1, unitPrice: data.priceKobo },
+          { tierName: "Retail", minimumQuantity: 1, unitPrice: data.priceKobo },
         ],
       },
     },
