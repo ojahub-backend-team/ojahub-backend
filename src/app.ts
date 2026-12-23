@@ -23,6 +23,7 @@ import priceProfileRoutes from "./routes/price-profile.routes.js";
 import stockTransferRoutes from "./routes/stockTransfer.routes.js";
 import locationRoutes from "./routes/location.routes.js";
 import productRoutes from "./routes/product.routes.js";
+import stockRoutes from "./routes/stock.routes.js";
 
 declare global {
   namespace Express {
@@ -102,6 +103,7 @@ app.use("/api/price-profiles", priceProfileRoutes);
 app.use("/api/stock-transfers", stockTransferRoutes);
 app.use("/api/locations", locationRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/stock", stockRoutes);
 
 //handle 404 and global error
 app.use(notFoundRoutes);
