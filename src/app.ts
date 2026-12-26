@@ -1,18 +1,25 @@
 import cors from "cors";
 import mongoose from "mongoose";
-import express, { type NextFunction, Response, Request } from "express";
+import express, {
+  type NextFunction,
+  type Response,
+  type Request,
+} from "express";
 import { env } from "./config/keys.js";
 import compression from "compression";
 import helmet from "helmet";
 import type {} from "./types/express.js";
 import { createSessionMiddleware } from "./config/session.js";
+
 import {
   appErrorHandler,
   createExpressLogger,
   notFoundRoutes,
   globalErrorHandlers,
 } from "./middlewares/error.middleware.js";
+
 import { compressionOptions, helmetOptions } from "./libs/option.js";
+
 import authRoutes from "./routes/auth.routes.js";
 import onboardingRoutes from "./routes/onboarding.routes.js";
 import subscriptionRoutes from "./routes/subscription.routes.js";
@@ -23,6 +30,10 @@ import priceProfileRoutes from "./routes/price-profile.routes.js";
 import stockTransferRoutes from "./routes/stockTransfer.routes.js";
 import locationRoutes from "./routes/location.routes.js";
 import productRoutes from "./routes/product.routes.js";
+import invoiceRoutes from "./routes/invoice.routes.js";
+import businessPaymentAccountRoutes from "./routes/business-payment-account.routes.js";
+import customerRoutes from "./routes/customer.routes.js";
+import customerPaymentRoutes from "./routes/customer-payment.routes.js";
 
 declare global {
   namespace Express {
@@ -35,13 +46,13 @@ declare global {
 
 const app = express();
 
-//trust proxy
+// Trust proxy.
 app.set("trust proxy", 1);
 
-//set up global error handler - (node process level)
+// Set up global process-level error handlers.
 globalErrorHandlers();
 
-//cors configuration
+// CORS configuration.
 const allowedOrigins: string[] = [
   env.CLIENT_URL,
   "http://localhost:5173",
@@ -62,13 +73,15 @@ const corsOptions: cors.CorsOptions = {
   optionsSuccessStatus: 200,
 };
 
-app.use((req: Request, res: Response, next: NextFunction) => {
+app.use((req: Request, _res: Response, next: NextFunction) => {
   req.requestTime = new Date().toISOString();
   next();
 });
 
+// Health check.
 app.get("/health", (_req, res) => {
   const dbUp = mongoose.connection.readyState === 1;
+
   res
     .status(dbUp ? 200 : 503)
     .json({ status: dbUp ? "ok" : "database unavailable" });
@@ -91,22 +104,25 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(compression(compressionOptions));
 app.disable("x-powered-by");
 
-//api routes
+// API routes.
 app.use("/api/auth", authRoutes);
 app.use("/api/onboarding", onboardingRoutes);
 app.use("/api/subscription", subscriptionRoutes);
 app.use("/api/payment", paymentRoutes);
 app.use("/api/businesses", businessRoutes);
+app.use("/api/business-payment-account", businessPaymentAccountRoutes);
+
+app.use("/api/customer-payments", customerPaymentRoutes);
+app.use("/api/customers", customerRoutes);
 
 app.use("/api/price-profiles", priceProfileRoutes);
 app.use("/api/stock-transfers", stockTransferRoutes);
 app.use("/api/locations", locationRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/invoices", invoiceRoutes);
 
-//handle 404 and global error
+// Handle 404 and global errors.
 app.use(notFoundRoutes);
 app.use(appErrorHandler);
 
 export default app;
-
-//

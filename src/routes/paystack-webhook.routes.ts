@@ -1,11 +1,18 @@
-
 import { Router } from "express";
 import type { Request, Response } from "express";
+
 import tryCatchFn from "../libs/tryCatchFn.js";
+
 import {
-  PaymentServiceError,
   processPaymentByReference,
 } from "../services/payment.service.js";
+
+import {
+  confirmCustomerTransferPaymentService,
+} from "../services/customer-payment.service.js";
+
+import CustomerPaymentModel from "../models/customer-payment.model.js";
+
 import { verifyPaystackWebhookSignature } from "../services/paystack.service.js";
 
 const router = Router();
@@ -28,7 +35,6 @@ router.post(
       typeof signature === "string" ? signature : undefined,
     );
 
-    // Reject invalid signatures before accessing the database.
     if (!isValid) {
       return res.status(401).json({
         success: false,
@@ -36,7 +42,7 @@ router.post(
       });
     }
 
-    // 2. Parse the body only after signature verification.
+    // 2. Ensure the request body is the original raw Buffer.
     if (!Buffer.isBuffer(req.body)) {
       return res.status(400).json({
         success: false,
@@ -44,6 +50,7 @@ router.post(
       });
     }
 
+    // 3. Parse the event after signature verification.
     let event: PaystackWebhookEvent;
 
     try {
@@ -55,7 +62,7 @@ router.post(
       });
     }
 
-    // 3. Ignore events that are not successful charge notifications.
+    // 4. Ignore events we do not process.
     if (event.event !== "charge.success") {
       return res.status(200).json({
         success: true,
@@ -72,10 +79,19 @@ router.post(
       });
     }
 
-    // 4. Process the payment using the same function as /verify.
-    await processPaymentByReference(reference);
+    // 5. Check whether this reference belongs to a customer invoice payment.
+    const customerPayment = await CustomerPaymentModel.exists({
+      reference,
+    });
 
-    // 5. Acknowledge the webhook after payment processing.
+    if (customerPayment) {
+     await confirmCustomerTransferPaymentService({ reference });
+    } else {
+      // 6. Otherwise, process it through the existing subscription flow.
+      await processPaymentByReference(reference);
+    }
+
+    // 7. Acknowledge only after processing succeeds.
     return res.status(200).json({
       success: true,
       message: "Webhook processed successfully.",
