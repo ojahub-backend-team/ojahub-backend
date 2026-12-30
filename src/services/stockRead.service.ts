@@ -260,7 +260,7 @@ const productStockStages = (
 
 type ListQuery = {
   search?: string;
-  locationId: string;
+  locationId?: string;
   lowStock?: boolean;
   page: number;
   limit: number;
