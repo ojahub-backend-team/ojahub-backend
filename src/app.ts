@@ -35,6 +35,7 @@ import invoiceRoutes from "./routes/invoice.routes.js";
 import businessPaymentAccountRoutes from "./routes/business-payment-account.routes.js";
 import customerRoutes from "./routes/customer.routes.js";
 import customerPaymentRoutes from "./routes/customer-payment.routes.js";
+import settingsRoutes from "./routes/settings.routes.js";
 
 declare global {
   namespace Express {
@@ -122,6 +123,7 @@ app.use("/api/locations", locationRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/stock", stockRoutes);
 app.use("/api/invoices", invoiceRoutes);
+app.use("/api/settings", settingsRoutes);
 
 // Handle 404 and global errors.
 app.use(notFoundRoutes);

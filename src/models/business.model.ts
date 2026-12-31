@@ -1,4 +1,10 @@
 import mongoose, { Document, Schema } from "mongoose";
+
+export interface IBusinessLogo {
+  url: string;
+  publicId: string;
+}
+
 export interface IBusiness extends Document {
   _id: mongoose.Types.ObjectId;
   name: string;
@@ -15,6 +21,12 @@ export interface IBusiness extends Document {
 
   businessLocation?: string;
 
+  // Business phone shown on invoices, stored as +234...
+  phone?: string;
+
+  // Logo shown on invoices (uploaded to Cloudinary)
+  logo?: IBusinessLogo | null;
+
   // This business's own setup progress:
   // 0 = nothing saved, 1 = details saved, 2 = location saved, 3 = first product saved or skipped
   onboardingStep: number;
@@ -22,6 +34,14 @@ export interface IBusiness extends Document {
   createdAt: Date;
   updatedAt: Date;
 }
+
+const BusinessLogoSchema = new Schema<IBusinessLogo>(
+  {
+    url: { type: String, required: true },
+    publicId: { type: String, required: true },
+  },
+  { _id: false },
+);
 
 const BusinessSchema: Schema<IBusiness> = new Schema(
   {
@@ -53,6 +73,16 @@ const BusinessSchema: Schema<IBusiness> = new Schema(
     businessLocation: {
       type: String,
       trim: true,
+    },
+
+    phone: {
+      type: String,
+      trim: true,
+    },
+
+    logo: {
+      type: BusinessLogoSchema,
+      default: null,
     },
 
     onboardingStep: {
